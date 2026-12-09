@@ -11,9 +11,15 @@ namespace CourseProject_Sokolov.Forms
     public partial class FormDbConnection : Form
     {
         private bool _importInProgress;
+        private readonly bool _initializeOnOpen;
 
-        public FormDbConnection()
+        public FormDbConnection() : this(false)
         {
+        }
+
+        internal FormDbConnection(bool initializeOnOpen)
+        {
+            _initializeOnOpen = initializeOnOpen;
             InitializeComponent();
 
             AppTheme.MakePrimary(buttonSave);
@@ -23,6 +29,8 @@ namespace CourseProject_Sokolov.Forms
             AppTheme.MakeSecondary(buttonBrowse);
             AppTheme.MakeSecondary(buttonImportStandardData);
             Text = "Подключение к базе данных — " + AppTheme.AppName;
+            if (_initializeOnOpen)
+                Shown += (sender, e) => buttonImportStandardData.PerformClick();
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -174,18 +182,7 @@ namespace CourseProject_Sokolov.Forms
                     return;
             }
 
-            try
-            {
-                ConnectionSettings.Save(data);
-            }
-            catch (Exception ex)
-            {
-                ShowError("Не удалось сохранить параметры:\r\n" + ex.Message);
-                return;
-            }
-
-            DialogResult = DialogResult.OK;
-            Close();
+            SaveConnection(data);
         }
 
         private async void buttonImportStandardData_Click(object sender, EventArgs e)
@@ -205,9 +202,11 @@ namespace CourseProject_Sokolov.Forms
             panelBody.Enabled = panelFooter.Enabled = false;
             Cursor = Cursors.WaitCursor;
             ShowInfo("Импорт стандартных данных…");
+            bool imported = false;
             try
             {
                 await Task.Run(() => StandardDataImport.Import(data, password));
+                imported = true;
                 ShowOk("Данные импортированы. Нажмите «Сохранить», чтобы подключить эту базу.\r\n" +
                        "Для входа используйте " + StandardDataImport.AdminLogin + " и заданный пароль.");
             }
@@ -221,6 +220,24 @@ namespace CourseProject_Sokolov.Forms
                 panelBody.Enabled = panelFooter.Enabled = true;
                 Cursor = Cursors.Default;
             }
+            if (imported && _initializeOnOpen)
+                SaveConnection(data);
+        }
+
+        private void SaveConnection(ConnectionSettingsData data)
+        {
+            try
+            {
+                ConnectionSettings.Save(data);
+            }
+            catch (Exception ex)
+            {
+                ShowError("Не удалось сохранить параметры:\r\n" + ex.Message);
+                return;
+            }
+
+            DialogResult = DialogResult.OK;
+            Close();
         }
 
         private void buttonReset_Click(object sender, EventArgs e)

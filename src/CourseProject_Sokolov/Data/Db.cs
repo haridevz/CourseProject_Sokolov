@@ -5,6 +5,13 @@ using MySqlConnector;
 
 namespace CourseProject_Sokolov.Data
 {
+    internal enum DatabaseAvailability
+    {
+        Ready,
+        NeedsSetup,
+        Unavailable
+    }
+
     internal static class Db
     {
         private static string _connectionString;
@@ -78,22 +85,28 @@ namespace CourseProject_Sokolov.Data
             return value == null ? 0L : Convert.ToInt64(value);
         }
 
-        public static bool TestConnection(out string error)
+        public static DatabaseAvailability CheckAvailability(out string error)
         {
             try
             {
                 using (var connection = Open())
-                using (var command = new MySqlCommand("SELECT 1;", connection))
+                using (var command = new MySqlCommand("SELECT 1 FROM users JOIN roles USING (role_id) LIMIT 1;", connection))
                 {
                     command.ExecuteScalar();
                 }
                 error = null;
-                return true;
+                return DatabaseAvailability.Ready;
+            }
+            catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.UnknownDatabase
+                                         || ex.ErrorCode == MySqlErrorCode.NoSuchTable)
+            {
+                error = "База данных отсутствует или ещё не инициализирована.";
+                return DatabaseAvailability.NeedsSetup;
             }
             catch (Exception ex)
             {
                 error = ex.Message;
-                return false;
+                return DatabaseAvailability.Unavailable;
             }
         }
     }

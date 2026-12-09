@@ -46,20 +46,25 @@ namespace CourseProject_Sokolov.Forms
         private void FormLogin_Shown(object sender, EventArgs e)
         {
             string error;
-            while (!RefreshConnectionStatus(out error))
+            DatabaseAvailability availability = RefreshConnectionStatus(out error);
+            while (availability != DatabaseAvailability.Ready)
             {
-                if (MessageBox.Show(this,
-                        "Не удалось подключиться к серверу базы данных:\r\n" + error +
-                        "\r\n\r\nИзменить параметры подключения?",
+                bool initialize = availability == DatabaseAvailability.NeedsSetup;
+                string message = initialize
+                    ? error + "\r\n\r\nСоздать базу и заполнить её стандартными данными?"
+                    : "Не удалось подключиться к серверу базы данных:\r\n" + error +
+                      "\r\n\r\nИзменить параметры подключения?";
+                if (MessageBox.Show(this, message,
                         AppTheme.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
                     != DialogResult.Yes)
                     break;
 
-                using (var form = new FormDbConnection())
+                using (var form = new FormDbConnection(initialize))
                 {
                     if (form.ShowDialog(this) != DialogResult.OK)
                         break;
                 }
+                availability = RefreshConnectionStatus(out error);
             }
             textLogin.Focus();
         }
@@ -79,16 +84,12 @@ namespace CourseProject_Sokolov.Forms
             RefreshConnectionStatus(out error);
         }
 
-        private bool RefreshConnectionStatus(out string error)
+        private DatabaseAvailability RefreshConnectionStatus(out string error)
         {
-            bool connected = Db.TestConnection(out error);
-            buttonLogin.Enabled = connected;
-            labelStatus.Text = connected
-                ? string.Empty
-                : "Нет соединения с базой данных.\r\n" + error +
-                  "\r\n\r\nПроверьте, запущена ли служба MySQL, или настройте " +
-                  "подключение кнопкой ниже.";
-            return connected;
+            DatabaseAvailability availability = Db.CheckAvailability(out error);
+            buttonLogin.Enabled = availability == DatabaseAvailability.Ready;
+            labelStatus.Text = availability == DatabaseAvailability.Ready ? string.Empty : error;
+            return availability;
         }
 
         private void buttonLogin_Click(object sender, EventArgs e)
