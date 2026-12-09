@@ -85,11 +85,6 @@ namespace CourseProject_Sokolov.Data
             return value == null ? 0L : Convert.ToInt64(value);
         }
 
-        public static bool TestConnection(out string error)
-        {
-            return CheckAvailability(out error) == DatabaseAvailability.Ready;
-        }
-
         public static DatabaseAvailability CheckAvailability(out string error)
         {
             try
