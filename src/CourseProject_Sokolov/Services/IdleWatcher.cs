@@ -45,12 +45,6 @@ namespace CourseProject_Sokolov.Services
             Application.RemoveMessageFilter(this);
         }
 
-        public void Reset()
-        {
-            _inactivity.Restart();
-            _fired = false;
-        }
-
         bool IMessageFilter.PreFilterMessage(ref Message m)
         {
             switch (m.Msg)

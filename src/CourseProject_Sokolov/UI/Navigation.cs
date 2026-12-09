@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using CourseProject_Sokolov.Services;
 using System.Windows.Forms;
 
@@ -51,6 +53,7 @@ namespace CourseProject_Sokolov.UI
         public static void EndSession(Form menu)
         {
             Session.SignOut();
+            DismissActiveNativeDialog();
             foreach (Form form in Application.OpenForms.Cast<Form>().Reverse().ToArray())
             {
                 if (form == menu) continue;
@@ -65,6 +68,29 @@ namespace CourseProject_Sokolov.UI
             menu.DialogResult = DialogResult.Cancel;
             menu.Hide();
         }
+
+        private static void DismissActiveNativeDialog()
+        {
+            IntPtr active = GetActiveWindow();
+            var className = new StringBuilder(32);
+            if (active == IntPtr.Zero || GetClassName(active, className, className.Capacity) == 0
+                || className.ToString() != "#32770")
+                return;
+            if (!EndDialog(active, new IntPtr((int)DialogResult.Cancel)))
+                PostMessage(active, 0x0010, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetActiveWindow();
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr window, StringBuilder className, int size);
+
+        [DllImport("user32.dll")]
+        private static extern bool EndDialog(IntPtr window, IntPtr result);
+
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 
         public static bool ConfirmSignOut()
         {
