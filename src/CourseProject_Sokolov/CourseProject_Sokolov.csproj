@@ -106,7 +106,14 @@
     <Compile Include="Services\PasswordHasher.cs" />
     <Compile Include="Services\Session.cs" />
     <Compile Include="Services\StandardDataImport.cs" />
+    <Compile Include="Data\StockWriteOffRepository.cs" />
+    <Compile Include="Models\StockWriteOff.cs" />
     <Compile Include="Services\WordReceiptService.cs" />
+    <Compile Include="Services\WordDocument.cs" />
+    <Compile Include="Services\StockWriteOffDocument.cs" />
+    <Compile Include="Forms\FormStockWriteOff.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Forms\FormStandardDataImport.cs">
       <SubType>Form</SubType>
     </Compile>
