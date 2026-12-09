@@ -11,13 +11,11 @@ namespace CourseProject_Sokolov.Services
         internal const string AdminLogin = "demo_admin_1";
         private const string SchemaMarker = "-- APPLICATION SCHEMA";
         private const string DataMarker = "-- STANDARD DATA";
-        private const string WriteOffSchemaMarker = "-- WRITE-OFF SCHEMA";
         private const string LegacyDemoUsersMarker = "-- LEGACY DEMO USERS";
         private const string LegacyDemoClientsMarker = "-- LEGACY DEMO CLIENTS";
         private static readonly string[] Tables =
         {
-            "roles", "statuses", "categories", "users", "products", "clients", "orders", "order_items",
-            "stock_write_offs", "stock_write_off_items"
+            "roles", "statuses", "categories", "users", "products", "clients", "orders", "order_items"
         };
         private static readonly string[] SystemDatabases = { "mysql", "sys", "information_schema", "performance_schema" };
 
@@ -114,17 +112,6 @@ namespace CourseProject_Sokolov.Services
             {
                 return false;
             }
-        }
-
-        internal static string ReadWriteOffSchema()
-        {
-            string dump = ReadDump();
-            int start = dump.IndexOf(WriteOffSchemaMarker, StringComparison.Ordinal);
-            int end = dump.IndexOf(DataMarker, StringComparison.Ordinal);
-            if (start < 0 || end <= start)
-                throw new InvalidOperationException("В сборке отсутствует схема журнала списаний.");
-            start += WriteOffSchemaMarker.Length;
-            return dump.Substring(start, end - start);
         }
 
         private static string ReadDump()
