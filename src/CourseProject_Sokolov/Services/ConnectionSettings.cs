@@ -89,7 +89,9 @@ namespace CourseProject_Sokolov.Services
             {
                 int i = line.IndexOf('=');
                 if (i <= 0) continue;
-                values[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+                string key = line.Substring(0, i).Trim();
+                string value = line.Substring(i + 1);
+                values[key] = key == "Password" ? value : value.Trim();
             }
 
             string v;
