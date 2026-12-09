@@ -15,28 +15,13 @@ if ($password.Length -lt 8 -or $password.Length -gt 64) {
     throw 'The password must contain 8 to 64 characters.'
 }
 
-$salt = [byte[]]::new(16)
-$random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-try {
-    $random.GetBytes($salt)
-} finally {
-    $random.Dispose()
-}
-
 $credential = [System.Management.Automation.PSCredential]::new($Login, $password)
-$iterations = 100000
-$derivation = [System.Security.Cryptography.Rfc2898DeriveBytes]::new(
-    $credential.GetNetworkCredential().Password,
-    $salt,
-    $iterations,
-    [System.Security.Cryptography.HashAlgorithmName]::SHA256
-)
+$sha = [System.Security.Cryptography.SHA256]::Create()
 try {
-    $saltText = [Convert]::ToBase64String($salt)
-    $keyText = [Convert]::ToBase64String($derivation.GetBytes(32))
-    $hash = "$iterations.$saltText.$keyText"
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($credential.GetNetworkCredential().Password)
+    $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant()
 } finally {
-    $derivation.Dispose()
+    $sha.Dispose()
 }
 
 $statement = "UPDATE users SET password_hash = '$hash' WHERE login = '$Login'; SELECT ROW_COUNT();"

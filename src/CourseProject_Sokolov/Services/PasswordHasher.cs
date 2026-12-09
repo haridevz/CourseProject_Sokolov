@@ -6,7 +6,6 @@ namespace CourseProject_Sokolov.Services
 {
     internal static class PasswordHasher
     {
-        private const int Iterations = 100000;
         private const int SaltBytes = 16;
         private const int KeyBytes = 32;
 
@@ -18,17 +17,9 @@ namespace CourseProject_Sokolov.Services
             if (string.IsNullOrEmpty(password))
                 throw new ArgumentException("Пароль не может быть пустым.", "password");
 
-            var salt = new byte[SaltBytes];
-            using (var rng = new RNGCryptoServiceProvider())
-            {
-                rng.GetBytes(salt);
-            }
-
-            byte[] key = DeriveKey(password, salt, Iterations);
-
-            return Iterations.ToString() + "." +
-                   Convert.ToBase64String(salt) + "." +
-                   Convert.ToBase64String(key);
+            using (var sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(password)))
+                                   .Replace("-", string.Empty).ToLowerInvariant();
         }
 
         public static bool Verify(string password, string stored)
@@ -36,12 +27,16 @@ namespace CourseProject_Sokolov.Services
             if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(stored))
                 return false;
 
+            if (stored.Length == KeyBytes * 2)
+                return FixedTimeEquals(Encoding.ASCII.GetBytes(Hash(password)),
+                                       Encoding.ASCII.GetBytes(stored.ToLowerInvariant()));
+
             string[] parts = stored.Split('.');
             if (parts.Length != 3)
                 return false;
 
             int iterations;
-            if (!int.TryParse(parts[0], out iterations) || iterations <= 0)
+            if (!int.TryParse(parts[0], out iterations) || iterations <= 0 || iterations > 1000000)
                 return false;
 
             byte[] salt;
@@ -56,7 +51,10 @@ namespace CourseProject_Sokolov.Services
                 return false;
             }
 
-            byte[] actual = DeriveKey(password, salt, iterations, expected.Length);
+            if (salt.Length != SaltBytes || expected.Length != KeyBytes)
+                return false;
+
+            byte[] actual = DeriveKey(password, salt, iterations);
             return FixedTimeEquals(actual, expected);
         }
 
@@ -78,11 +76,11 @@ namespace CourseProject_Sokolov.Services
             return result.ToString();
         }
 
-        private static byte[] DeriveKey(string password, byte[] salt, int iterations, int keyBytes = KeyBytes)
+        private static byte[] DeriveKey(string password, byte[] salt, int iterations)
         {
             using (var pbkdf2 = new Rfc2898DeriveBytes(password, salt, iterations, HashAlgorithmName.SHA256))
             {
-                return pbkdf2.GetBytes(keyBytes);
+                return pbkdf2.GetBytes(KeyBytes);
             }
         }
 
