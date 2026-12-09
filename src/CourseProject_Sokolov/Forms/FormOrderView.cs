@@ -143,24 +143,18 @@ namespace CourseProject_Sokolov.Forms
 
         private void buttonPrint_Click(object sender, EventArgs e)
         {
-            string path;
             string error;
 
             Cursor = Cursors.WaitCursor;
             try
             {
-                if (!WordReceiptService.BuildReceipt(_orderId, out path, out error))
-                {
-                    Navigation.Error("Не удалось сформировать чек:\r\n" + error);
-                    return;
-                }
+                if (!WordReceiptService.OpenReceipt(_orderId, out error))
+                    Navigation.Error("Не удалось открыть чек:\r\n" + error);
             }
             finally
             {
                 Cursor = Cursors.Default;
             }
-
-            Navigation.Done("Чек сформирован:\r\n" + path);
         }
 
         private void buttonBack_Click(object sender, EventArgs e)

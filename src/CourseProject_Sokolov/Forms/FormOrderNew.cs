@@ -351,7 +351,7 @@ namespace CourseProject_Sokolov.Forms
             if (!Navigation.Ask("Оформить заказ на сумму " + total.ToString("N2") + " руб.?"))
                 return;
 
-            bool printReceipt = Navigation.Ask("Распечатать чек на заказ?");
+            bool printReceipt = Navigation.Ask("Открыть чек для печати после оформления заказа?");
             DateTime completed = printReceipt ? DateTime.Today : dateCompleted.Value.Date;
 
             var lines = new System.Collections.Generic.List<CartLine>(_cart);
@@ -369,20 +369,22 @@ namespace CourseProject_Sokolov.Forms
             {
                 OrderRepository.Complete(orderId);
 
-                string path;
+                bool receiptOpened;
                 Cursor = Cursors.WaitCursor;
                 try
                 {
-                    if (WordReceiptService.BuildReceipt(orderId, out path, out error))
-                        Navigation.Done("Заказ № " + orderId + " оформлен.\r\nЧек: " + path);
-                    else
-                        Navigation.Warn("Заказ № " + orderId + " оформлен, но чек не сформирован:\r\n" +
-                                        error);
+                    receiptOpened = WordReceiptService.OpenReceipt(orderId, out error);
                 }
                 finally
                 {
                     Cursor = Cursors.Default;
                 }
+
+                if (receiptOpened)
+                    Navigation.Done("Заказ № " + orderId + " оформлен.");
+                else
+                    Navigation.Warn("Заказ № " + orderId + " оформлен. Не удалось открыть чек:\r\n" +
+                                    error);
             }
             else
             {
