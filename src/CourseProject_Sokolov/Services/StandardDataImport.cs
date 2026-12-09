@@ -1,0 +1,123 @@
+using System;
+using System.Data;
+using System.IO;
+using MySqlConnector;
+
+namespace CourseProject_Sokolov.Services
+{
+    internal static class StandardDataImport
+    {
+        internal const string AdminLogin = "demo_admin_1";
+        private const string SchemaMarker = "-- APPLICATION SCHEMA";
+        private const string DataMarker = "-- STANDARD DATA";
+        private static readonly string[] Tables =
+        {
+            "roles", "statuses", "categories", "users", "products", "clients", "orders", "order_items"
+        };
+        private static readonly string[] SystemDatabases = { "mysql", "sys", "information_schema", "performance_schema" };
+
+        public static void Import(ConnectionSettingsData settings, string adminPassword)
+        {
+            string database = settings.Database;
+            if (string.IsNullOrWhiteSpace(database)
+                || Array.Exists(SystemDatabases, name => string.Equals(name, database, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("Укажите отдельную базу данных приложения.");
+
+            if (adminPassword == null || adminPassword.Length < AuthService.MinPasswordLength
+                                      || adminPassword.Length > AuthService.MaxPasswordLength)
+                throw new ArgumentException("Введите допустимый пароль администратора приложения.", nameof(adminPassword));
+
+            string dump;
+            using (Stream stream = typeof(StandardDataImport).Assembly.GetManifestResourceStream("SouvenirShop.StandardData.sql"))
+            {
+                if (stream == null)
+                    throw new InvalidOperationException("Стандартные данные отсутствуют в сборке приложения.");
+                using (var reader = new StreamReader(stream))
+                    dump = reader.ReadToEnd();
+            }
+            int schema = dump.IndexOf(SchemaMarker, StringComparison.Ordinal);
+            int data = dump.IndexOf(DataMarker, StringComparison.Ordinal);
+            if (schema < 0 || data <= schema || data + DataMarker.Length == dump.Length)
+                throw new InvalidOperationException("Не найдены разделы стандартных данных.");
+
+            string schemaSql = dump.Substring(schema + SchemaMarker.Length, data - schema - SchemaMarker.Length);
+            string dataSql = dump.Substring(data + DataMarker.Length);
+            string passwordHash = PasswordHasher.Hash(adminPassword);
+            var builder = new MySqlConnectionStringBuilder(ConnectionSettings.BuildConnectionString(settings))
+            {
+                Database = string.Empty
+            };
+
+            using (var connection = new MySqlConnection(builder.ConnectionString))
+            {
+                connection.Open();
+                SelectDatabase(connection, database);
+
+                if (CountTransactionalTables(connection) < Tables.Length)
+                {
+                    using (var createTables = new MySqlCommand(schemaSql, connection))
+                        createTables.ExecuteNonQuery();
+                    if (CountTransactionalTables(connection) != Tables.Length)
+                        throw new InvalidOperationException("Не удалось создать все таблицы приложения.");
+                }
+
+                using (var transaction = connection.BeginTransaction(IsolationLevel.RepeatableRead))
+                using (var command = new MySqlCommand(string.Empty, connection, transaction))
+                {
+                    for (int i = Tables.Length - 1; i >= 0; i--)
+                    {
+                        command.CommandText = "DELETE FROM `" + Tables[i] + "`;";
+                        command.ExecuteNonQuery();
+                    }
+
+                    command.CommandText = dataSql;
+                    command.ExecuteNonQuery();
+
+                    command.CommandText = "UPDATE users SET password_hash = @hash WHERE login = @login;";
+                    command.Parameters.AddWithValue("@hash", passwordHash);
+                    command.Parameters.AddWithValue("@login", AdminLogin);
+                    if (command.ExecuteNonQuery() != 1)
+                        throw new InvalidOperationException("Не найдена стандартная учётная запись администратора.");
+
+                    transaction.Commit();
+                }
+            }
+        }
+
+        private static void SelectDatabase(MySqlConnection connection, string database)
+        {
+            try
+            {
+                connection.ChangeDatabase(database);
+            }
+            catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.UnknownDatabase)
+            {
+                string identifier = "`" + database.Replace("`", "``") + "`";
+                using (var command = new MySqlCommand("CREATE DATABASE IF NOT EXISTS " + identifier +
+                    " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;", connection))
+                    command.ExecuteNonQuery();
+                connection.ChangeDatabase(database);
+            }
+        }
+
+        private static int CountTransactionalTables(MySqlConnection connection)
+        {
+            int count = 0;
+            using (var command = new MySqlCommand(
+                "SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE();", connection))
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    string name = reader.GetString(0);
+                    if (Array.IndexOf(Tables, name) < 0)
+                        continue;
+                    if (reader.IsDBNull(1) || !string.Equals(reader.GetString(1), "InnoDB", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Для безопасной замены таблица «" + name + "» должна использовать InnoDB.");
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
+}

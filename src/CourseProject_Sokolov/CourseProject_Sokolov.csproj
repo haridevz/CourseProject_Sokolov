@@ -105,7 +105,11 @@
     <Compile Include="Services\IdleWatcher.cs" />
     <Compile Include="Services\PasswordHasher.cs" />
     <Compile Include="Services\Session.cs" />
+    <Compile Include="Services\StandardDataImport.cs" />
     <Compile Include="Services\WordReceiptService.cs" />
+    <Compile Include="Forms\FormStandardDataImport.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="UI\AppTheme.cs" />
     <Compile Include="UI\InputRules.cs" />
     <Compile Include="UI\Navigation.cs" />
@@ -235,6 +239,9 @@
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
       <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\db\souvenir_shop.sql">
+      <LogicalName>SouvenirShop.StandardData.sql</LogicalName>
     </EmbeddedResource>
     <Compile Include="Properties\Resources.Designer.cs">
       <AutoGen>True</AutoGen>

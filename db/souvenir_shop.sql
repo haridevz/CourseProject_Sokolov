@@ -4,28 +4,29 @@ CREATE DATABASE souvenir_shop
     COLLATE utf8mb4_unicode_ci;
 USE souvenir_shop;
 
-CREATE TABLE roles (
+-- APPLICATION SCHEMA
+CREATE TABLE IF NOT EXISTS roles (
     role_id  TINYINT UNSIGNED NOT NULL AUTO_INCREMENT,
     name     VARCHAR(50)      NOT NULL,
     PRIMARY KEY (role_id),
     UNIQUE KEY uq_roles_name (name)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE statuses (
+CREATE TABLE IF NOT EXISTS statuses (
     status_id  TINYINT UNSIGNED NOT NULL AUTO_INCREMENT,
     name       VARCHAR(30)      NOT NULL,
     PRIMARY KEY (status_id),
     UNIQUE KEY uq_statuses_name (name)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
     category_id  INT UNSIGNED NOT NULL AUTO_INCREMENT,
     name         VARCHAR(80)  NOT NULL,
     PRIMARY KEY (category_id),
     UNIQUE KEY uq_categories_name (name)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     user_id        INT UNSIGNED     NOT NULL AUTO_INCREMENT,
     full_name      VARCHAR(120)     NOT NULL,
     role_id        TINYINT UNSIGNED NOT NULL,
@@ -36,9 +37,9 @@ CREATE TABLE users (
     KEY ix_users_role (role_id),
     CONSTRAINT fk_users_role FOREIGN KEY (role_id)
         REFERENCES roles (role_id) ON UPDATE CASCADE ON DELETE RESTRICT
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE products (
+CREATE TABLE IF NOT EXISTS products (
     article      VARCHAR(16)   NOT NULL,
     name         VARCHAR(120)  NOT NULL,
     category_id  INT UNSIGNED  NOT NULL,
@@ -52,16 +53,16 @@ CREATE TABLE products (
     CONSTRAINT fk_products_category FOREIGN KEY (category_id)
         REFERENCES categories (category_id) ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT ck_products_price CHECK (price >= 0)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE clients (
+CREATE TABLE IF NOT EXISTS clients (
     phone      VARCHAR(10)  NOT NULL,
     full_name  VARCHAR(120) NOT NULL,
     PRIMARY KEY (phone),
     KEY ix_clients_name (full_name)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE orders (
+CREATE TABLE IF NOT EXISTS orders (
     order_id          INT UNSIGNED     NOT NULL AUTO_INCREMENT,
     client_phone      VARCHAR(10)      NOT NULL,
     seller_id         INT UNSIGNED     NOT NULL,
@@ -83,9 +84,9 @@ CREATE TABLE orders (
         REFERENCES statuses (status_id) ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT ck_orders_discount CHECK (discount_percent BETWEEN 0 AND 100),
     CONSTRAINT ck_orders_total CHECK (total >= 0)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE order_items (
+CREATE TABLE IF NOT EXISTS order_items (
     order_item_id  INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     order_id       INT UNSIGNED  NOT NULL,
     article        VARCHAR(16)   NOT NULL,
@@ -101,23 +102,9 @@ CREATE TABLE order_items (
         REFERENCES products (article) ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT ck_items_qty CHECK (quantity > 0),
     CONSTRAINT ck_items_price CHECK (unit_price >= 0)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP USER IF EXISTS 'souvenir_app'@'localhost';
-
-USE souvenir_shop;
-
-SET FOREIGN_KEY_CHECKS = 0;
-TRUNCATE TABLE order_items;
-TRUNCATE TABLE orders;
-TRUNCATE TABLE products;
-TRUNCATE TABLE clients;
-TRUNCATE TABLE users;
-TRUNCATE TABLE categories;
-TRUNCATE TABLE statuses;
-TRUNCATE TABLE roles;
-SET FOREIGN_KEY_CHECKS = 1;
-
+-- STANDARD DATA
 INSERT INTO roles (role_id, name) VALUES
     (1, 'Продавец'),
     (2, 'Товаровед'),
