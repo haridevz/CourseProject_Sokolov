@@ -12,6 +12,7 @@ namespace CourseProject_Sokolov.Forms
         private readonly CaptchaService _captcha = new CaptchaService();
 
         private int _lockSecondsLeft;
+        private bool _accountsAvailable;
         private bool _exitConfirmed;
         private readonly Button _buttonDbSettings;
 
@@ -40,7 +41,7 @@ namespace CourseProject_Sokolov.Forms
         private void FormLogin_Load(object sender, EventArgs e)
         {
             Navigation.FitToScreen(this);
-            textLogin.Focus();
+            comboLogin.Focus();
         }
 
         private void FormLogin_Shown(object sender, EventArgs e)
@@ -66,7 +67,7 @@ namespace CourseProject_Sokolov.Forms
                 }
                 availability = RefreshConnectionStatus(out error);
             }
-            textLogin.Focus();
+            comboLogin.Focus();
         }
 
         private void ButtonDbSettings_Click(object sender, EventArgs e)
@@ -87,8 +88,28 @@ namespace CourseProject_Sokolov.Forms
         private DatabaseAvailability RefreshConnectionStatus(out string error)
         {
             DatabaseAvailability availability = Db.CheckAvailability(out error);
-            buttonLogin.Enabled = availability == DatabaseAvailability.Ready;
-            labelStatus.Text = availability == DatabaseAvailability.Ready ? string.Empty : error;
+            comboLogin.DataSource = null;
+            if (availability == DatabaseAvailability.Ready)
+            {
+                try
+                {
+                    comboLogin.DisplayMember = "full_name";
+                    comboLogin.ValueMember = "login";
+                    comboLogin.DataSource = AuthService.GetLoginOptions();
+                    comboLogin.SelectedIndex = -1;
+                }
+                catch (Exception ex)
+                {
+                    error = "Не удалось загрузить список пользователей. " + ex.Message;
+                    availability = DatabaseAvailability.Unavailable;
+                }
+            }
+            _accountsAvailable = availability == DatabaseAvailability.Ready && comboLogin.Items.Count > 0;
+            comboLogin.Enabled = _accountsAvailable && _lockSecondsLeft == 0;
+            buttonLogin.Enabled = comboLogin.Enabled;
+            labelStatus.Text = availability == DatabaseAvailability.Ready
+                ? (_accountsAvailable ? string.Empty : "В базе нет доступных учётных записей.")
+                : error;
             return availability;
         }
 
@@ -96,7 +117,7 @@ namespace CourseProject_Sokolov.Forms
         {
             labelStatus.Text = string.Empty;
 
-            string login = textLogin.Text.Trim();
+            string login = Convert.ToString(comboLogin.SelectedValue);
             string password = textPassword.Text;
 
             if (!ValidateFields(login, password))
@@ -132,19 +153,7 @@ namespace CourseProject_Sokolov.Forms
         {
             if (login.Length == 0 || password.Length == 0)
             {
-                labelStatus.Text = "Заполните логин и пароль.";
-                return false;
-            }
-            if (login.Length < AuthService.MinLoginLength)
-            {
-                labelStatus.Text = "Логин должен содержать не менее " +
-                                   AuthService.MinLoginLength + " символов.";
-                return false;
-            }
-            if (password.Length < AuthService.MinPasswordLength)
-            {
-                labelStatus.Text = "Пароль должен содержать не менее " +
-                                   AuthService.MinPasswordLength + " символов.";
+                labelStatus.Text = "Выберите учётную запись и введите пароль.";
                 return false;
             }
             if (_auth.CaptchaRequired && textCaptcha.Text.Trim().Length == 0)
@@ -172,6 +181,7 @@ namespace CourseProject_Sokolov.Forms
 
             Session.SignOut();
             ResetForm();
+            RefreshConnectionStatus();
             Show();
         }
 
@@ -179,11 +189,11 @@ namespace CourseProject_Sokolov.Forms
         {
             _auth.Reset();
             ShowCaptcha(false);
-            textLogin.Clear();
+            comboLogin.SelectedIndex = -1;
             textPassword.Clear();
             checkShowPassword.Checked = false;
             labelStatus.Text = string.Empty;
-            textLogin.Focus();
+            comboLogin.Focus();
         }
 
         private void ShowCaptcha(bool visible)
@@ -223,7 +233,7 @@ namespace CourseProject_Sokolov.Forms
             labelLock.Text = string.Empty;
             SetFormEnabled(true);
             labelStatus.Text = "Блокировка снята, попробуйте войти ещё раз.";
-            textLogin.Focus();
+            comboLogin.Focus();
         }
 
         private void UpdateLockLabel()
@@ -233,21 +243,11 @@ namespace CourseProject_Sokolov.Forms
 
         private void SetFormEnabled(bool enabled)
         {
-            textLogin.Enabled = enabled;
+            comboLogin.Enabled = enabled && _accountsAvailable;
             textPassword.Enabled = enabled;
             checkShowPassword.Enabled = enabled;
             panelCaptcha.Enabled = enabled;
-            buttonLogin.Enabled = enabled;
-        }
-
-        private void textLogin_Enter(object sender, EventArgs e)
-        {
-            InputRules.SwitchToEnglish(sender, e);
-        }
-
-        private void textLogin_KeyPress(object sender, KeyPressEventArgs e)
-        {
-            InputRules.LoginKeyPress(sender, e);
+            buttonLogin.Enabled = enabled && _accountsAvailable;
         }
 
         private void textPassword_Enter(object sender, EventArgs e)
