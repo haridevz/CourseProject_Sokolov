@@ -66,6 +66,25 @@ namespace CourseProject_Sokolov.UI
             WatchEnabled(button, Background, Text);
         }
 
+        public static void InsertMenuButton(TableLayoutPanel buttons, Button signOut, string text, EventHandler click)
+        {
+            int row = buttons.GetRow(signOut);
+            buttons.RowCount++;
+            buttons.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            foreach (RowStyle style in buttons.RowStyles)
+                style.Height = 100F / buttons.RowCount;
+            buttons.SetRow(signOut, row + 1);
+            var button = new Button
+            {
+                Text = text, Dock = DockStyle.Fill, Margin = signOut.Margin, Font = signOut.Font,
+                TabIndex = signOut.TabIndex
+            };
+            signOut.TabIndex++;
+            MakeSecondary(button);
+            button.Click += click;
+            buttons.Controls.Add(button, 0, row);
+        }
+
         private static void WatchEnabled(Button button, Color back, Color fore)
         {
             EventHandler apply = delegate

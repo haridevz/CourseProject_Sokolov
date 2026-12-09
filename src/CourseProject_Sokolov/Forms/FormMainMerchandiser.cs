@@ -16,6 +16,8 @@ namespace CourseProject_Sokolov.Forms
             AppTheme.MakePrimary(buttonProducts);
             AppTheme.MakeSecondary(buttonOrders);
             AppTheme.MakeSecondary(buttonSignOut);
+            AppTheme.InsertMenuButton(tableButtons, buttonSignOut, "Карточки товаров",
+                (sender, e) => Open(new FormProductCatalog()));
 
         }
 
