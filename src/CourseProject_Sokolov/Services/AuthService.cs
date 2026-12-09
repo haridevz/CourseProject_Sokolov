@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Configuration;
 using System.Data;
+using System.Net;
 using CourseProject_Sokolov.Data;
 using CourseProject_Sokolov.Models;
 
@@ -31,6 +33,8 @@ namespace CourseProject_Sokolov.Services
         public const int MaxLoginLength = 32;
         public const int MinPasswordLength = 8;
         public const int MaxPasswordLength = 64;
+        public const string InvalidCredentialsMessage =
+            "Вы ввели неверный логин или пароль. Пожалуйста, проверьте ещё раз введенные данные";
 
         public bool CaptchaRequired { get; private set; }
 
@@ -70,7 +74,7 @@ namespace CourseProject_Sokolov.Services
                 CaptchaRequired = false;
                 result.Outcome = LoginOutcome.WrongCaptcha;
                 result.LockSeconds = LockSeconds;
-                result.Message = "Неверный логин или пароль.\n" +
+                result.Message = InvalidCredentialsMessage + "\n" +
                                  "Вход заблокирован на " + LockSeconds + " секунд.";
                 return result;
             }
@@ -78,15 +82,61 @@ namespace CourseProject_Sokolov.Services
             CaptchaRequired = true;
             result.Outcome = LoginOutcome.WrongCredentials;
             result.CaptchaRequired = true;
-            result.Message = "Неверный логин или пароль.\n" +
+            result.Message = InvalidCredentialsMessage + "\n" +
                              "При повторной попытке потребуется ввести проверочный код.";
             return result;
+        }
+
+        public static DataTable GetLoginOptions()
+        {
+            DataTable accounts = Db.Query("SELECT full_name, login FROM users ORDER BY full_name, login;");
+            UserAccount trainingAdmin = GetTrainingAdmin();
+            if (trainingAdmin != null)
+            {
+                foreach (DataRow row in accounts.Rows)
+                    if (string.Equals(Convert.ToString(row["login"]), trainingAdmin.Login, StringComparison.OrdinalIgnoreCase))
+                        return accounts;
+                DataRow option = accounts.NewRow();
+                option["full_name"] = trainingAdmin.FullName;
+                option["login"] = trainingAdmin.Login;
+                accounts.Rows.InsertAt(option, 0);
+            }
+            return accounts;
+        }
+
+        private static UserAccount GetTrainingAdmin()
+        {
+            bool enabled;
+            if (!bool.TryParse(ConfigurationManager.AppSettings["TrainingAdminEnabled"], out enabled) || !enabled)
+                return null;
+
+            string host = ConnectionSettings.Load().Server;
+            IPAddress address;
+            if (!string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+                && !(IPAddress.TryParse(host, out address) && IPAddress.IsLoopback(address)))
+                return null;
+
+            string login = ConfigurationManager.AppSettings["TrainingAdminLogin"];
+            if (string.IsNullOrWhiteSpace(login))
+                return null;
+            return new UserAccount
+            {
+                Login = login,
+                FullName = "Учебный администратор",
+                RoleId = RoleId.Administrator,
+                RoleName = "Системный администратор"
+            };
         }
 
         private static UserAccount FindUser(string login, string password)
         {
             if (string.IsNullOrEmpty(login) || string.IsNullOrEmpty(password))
                 return null;
+
+            UserAccount trainingAdmin = GetTrainingAdmin();
+            if (trainingAdmin != null && string.Equals(login, trainingAdmin.Login, StringComparison.OrdinalIgnoreCase)
+                && PasswordHasher.Verify(password, ConfigurationManager.AppSettings["TrainingAdminPasswordHash"]))
+                return trainingAdmin;
 
             DataTable table = Db.Query(
                 "SELECT u.user_id, u.full_name, u.role_id, r.name AS role_name, " +
