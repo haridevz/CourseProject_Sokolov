@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using CourseProject_Sokolov.Services;
 using CourseProject_Sokolov.UI;
@@ -9,6 +10,8 @@ namespace CourseProject_Sokolov.Forms
 {
     public partial class FormDbConnection : Form
     {
+        private bool _importInProgress;
+
         public FormDbConnection()
         {
             InitializeComponent();
@@ -18,7 +21,15 @@ namespace CourseProject_Sokolov.Forms
             AppTheme.MakeSecondary(buttonReset);
             AppTheme.MakeSecondary(buttonCancel);
             AppTheme.MakeSecondary(buttonBrowse);
+            AppTheme.MakeSecondary(buttonImportStandardData);
             Text = "Подключение к базе данных — " + AppTheme.AppName;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (_importInProgress && e.CloseReason == CloseReason.UserClosing)
+                e.Cancel = true;
         }
 
         private void FormDbConnection_Load(object sender, EventArgs e)
@@ -67,11 +78,6 @@ namespace CourseProject_Sokolov.Forms
             {
                 ShowError("Порт должен быть числом от 1 до 65535.");
                 textPort.Focus();
-                return false;
-            }
-            if (data.MySqlBinDir.Length > 0 && !Directory.Exists(data.MySqlBinDir))
-            {
-                ShowError("Указанная папка mysql\\bin не существует.");
                 return false;
             }
             return true;
@@ -180,6 +186,41 @@ namespace CourseProject_Sokolov.Forms
 
             DialogResult = DialogResult.OK;
             Close();
+        }
+
+        private async void buttonImportStandardData_Click(object sender, EventArgs e)
+        {
+            ConnectionSettingsData data = ReadForm();
+            if (!ValidateData(data)) return;
+
+            string password;
+            using (var confirmation = new FormStandardDataImport(data))
+            {
+                if (confirmation.ShowDialog(this) != DialogResult.OK)
+                    return;
+                password = confirmation.AdminPassword;
+            }
+
+            _importInProgress = true;
+            panelBody.Enabled = panelFooter.Enabled = false;
+            Cursor = Cursors.WaitCursor;
+            ShowInfo("Импорт стандартных данных…");
+            try
+            {
+                await Task.Run(() => StandardDataImport.Import(data, password));
+                ShowOk("Данные импортированы. Нажмите «Сохранить», чтобы подключить эту базу.\r\n" +
+                       "Для входа используйте " + StandardDataImport.AdminLogin + " и заданный пароль.");
+            }
+            catch (Exception ex)
+            {
+                ShowError("Не удалось импортировать стандартные данные:\r\n" + ex.Message);
+            }
+            finally
+            {
+                _importInProgress = false;
+                panelBody.Enabled = panelFooter.Enabled = true;
+                Cursor = Cursors.Default;
+            }
         }
 
         private void buttonReset_Click(object sender, EventArgs e)
