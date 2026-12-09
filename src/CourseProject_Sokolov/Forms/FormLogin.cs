@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Data;
 using System.Diagnostics;
 using System.Windows.Forms;
 using CourseProject_Sokolov.Data;
@@ -96,9 +97,18 @@ namespace CourseProject_Sokolov.Forms
             {
                 try
                 {
-                    comboLogin.DisplayMember = "full_name";
+                    var accounts = AuthService.GetLoginOptions();
+                    accounts.Columns.Add("display_name", typeof(string), "full_name + ' — ' + login");
+                    comboLogin.DisplayMember = "display_name";
                     comboLogin.ValueMember = "login";
-                    comboLogin.DataSource = AuthService.GetLoginOptions();
+                    comboLogin.DataSource = accounts;
+                    int dropDownWidth = comboLogin.Width;
+                    foreach (DataRow account in accounts.Rows)
+                    {
+                        int textWidth = TextRenderer.MeasureText(Convert.ToString(account["display_name"]), comboLogin.Font).Width;
+                        dropDownWidth = Math.Max(dropDownWidth, textWidth + SystemInformation.VerticalScrollBarWidth);
+                    }
+                    comboLogin.DropDownWidth = Math.Min(dropDownWidth, Screen.FromControl(comboLogin).WorkingArea.Width);
                     comboLogin.SelectedIndex = -1;
                 }
                 catch (Exception ex)
