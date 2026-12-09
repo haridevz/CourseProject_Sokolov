@@ -89,7 +89,14 @@ namespace CourseProject_Sokolov.Services
 
         public static DataTable GetLoginOptions()
         {
-            DataTable accounts = Db.Query("SELECT full_name, login FROM users ORDER BY full_name, login;");
+            const string query = "SELECT full_name, login FROM users ORDER BY full_name, login;";
+            DataTable accounts = Db.Query(query);
+            if (IsLocalServer() && accounts.Select(
+                    "login LIKE 'demo_%' AND (full_name LIKE 'Администратор %' OR " +
+                    "full_name LIKE 'Товаровед %' OR full_name LIKE 'Продавец %')").Length > 0
+                && StandardDataImport.RefreshLegacyDemoUsers())
+                accounts = Db.Query(query);
+
             UserAccount trainingAdmin = GetTrainingAdmin();
             if (trainingAdmin != null)
             {
@@ -110,10 +117,7 @@ namespace CourseProject_Sokolov.Services
             if (!bool.TryParse(ConfigurationManager.AppSettings["TrainingAdminEnabled"], out enabled) || !enabled)
                 return null;
 
-            string host = ConnectionSettings.Load().Server;
-            IPAddress address;
-            if (!string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
-                && !(IPAddress.TryParse(host, out address) && IPAddress.IsLoopback(address)))
+            if (!IsLocalServer())
                 return null;
 
             string login = ConfigurationManager.AppSettings["TrainingAdminLogin"];
@@ -122,10 +126,18 @@ namespace CourseProject_Sokolov.Services
             return new UserAccount
             {
                 Login = login,
-                FullName = "Учебный администратор",
+                FullName = "Иванов Алексей Петрович",
                 RoleId = RoleId.Administrator,
                 RoleName = "Системный администратор"
             };
+        }
+
+        private static bool IsLocalServer()
+        {
+            string host = ConnectionSettings.Load().Server;
+            IPAddress address;
+            return string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+                || (IPAddress.TryParse(host, out address) && IPAddress.IsLoopback(address));
         }
 
         private static UserAccount FindUser(string login, string password)

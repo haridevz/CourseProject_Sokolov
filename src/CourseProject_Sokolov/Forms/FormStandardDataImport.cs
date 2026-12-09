@@ -44,12 +44,12 @@ namespace CourseProject_Sokolov.Forms
                 Dock = DockStyle.Fill,
                 Text = "База «" + settings.Database + "» на " + settings.Server + ":" + settings.Port + ".\r\n" +
                        "Стандартные данные заменят содержимое таблиц приложения.\r\n" +
-                       "Задайте пароль для входа под " + StandardDataImport.AdminLogin + "."
+                       "Оставьте поля пустыми для стандартного пароля " + StandardDataImport.AdminLogin + "."
             };
             layout.Controls.Add(description, 0, 0);
             layout.SetColumnSpan(description, 2);
 
-            layout.Controls.Add(new Label { Text = "Пароль администратора", AutoSize = true }, 0, 1);
+            layout.Controls.Add(new Label { Text = "Свой пароль", AutoSize = true }, 0, 1);
             _password.Dock = DockStyle.Top;
             _password.MaxLength = AuthService.MaxPasswordLength;
             layout.Controls.Add(_password, 1, 1);
@@ -57,7 +57,7 @@ namespace CourseProject_Sokolov.Forms
             _confirmation.Dock = DockStyle.Top;
             _confirmation.MaxLength = AuthService.MaxPasswordLength;
             layout.Controls.Add(_confirmation, 1, 2);
-            _status.Text = "От " + AuthService.MinPasswordLength + " до " + AuthService.MaxPasswordLength + " символов.";
+            _status.Text = "Свой пароль: от " + AuthService.MinPasswordLength + " до " + AuthService.MaxPasswordLength + " символов.";
             layout.Controls.Add(_status, 0, 3);
             layout.SetColumnSpan(_status, 2);
 
@@ -82,6 +82,11 @@ namespace CourseProject_Sokolov.Forms
 
         private void ConfirmImport(object sender, EventArgs e)
         {
+            if (_password.Text.Length == 0 && _confirmation.Text.Length == 0)
+            {
+                DialogResult = DialogResult.OK;
+                return;
+            }
             if (_password.Text.Length < AuthService.MinPasswordLength)
             {
                 _status.ForeColor = AppTheme.Danger;

@@ -1,6 +1,7 @@
 using System;
 using System.Data;
 using System.IO;
+using CourseProject_Sokolov.Data;
 using MySqlConnector;
 
 namespace CourseProject_Sokolov.Services
@@ -11,6 +12,7 @@ namespace CourseProject_Sokolov.Services
         private const string SchemaMarker = "-- APPLICATION SCHEMA";
         private const string DataMarker = "-- STANDARD DATA";
         private const string WriteOffSchemaMarker = "-- WRITE-OFF SCHEMA";
+        private const string LegacyDemoUsersMarker = "-- LEGACY DEMO USERS";
         private static readonly string[] Tables =
         {
             "roles", "statuses", "categories", "users", "products", "clients", "orders", "order_items",
@@ -25,19 +27,21 @@ namespace CourseProject_Sokolov.Services
                 || Array.Exists(SystemDatabases, name => string.Equals(name, database, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("Укажите отдельную базу данных приложения.");
 
-            if (adminPassword == null || adminPassword.Length < AuthService.MinPasswordLength
-                                      || adminPassword.Length > AuthService.MaxPasswordLength)
+            bool useCustomPassword = !string.IsNullOrEmpty(adminPassword);
+            if (useCustomPassword && (adminPassword.Length < AuthService.MinPasswordLength
+                                      || adminPassword.Length > AuthService.MaxPasswordLength))
                 throw new ArgumentException("Введите допустимый пароль администратора приложения.", nameof(adminPassword));
 
             string dump = ReadDump();
             int schema = dump.IndexOf(SchemaMarker, StringComparison.Ordinal);
             int data = dump.IndexOf(DataMarker, StringComparison.Ordinal);
-            if (schema < 0 || data <= schema || data + DataMarker.Length == dump.Length)
+            int legacy = dump.IndexOf(LegacyDemoUsersMarker, StringComparison.Ordinal);
+            if (schema < 0 || data <= schema || legacy <= data + DataMarker.Length)
                 throw new InvalidOperationException("Не найдены разделы стандартных данных.");
 
             string schemaSql = dump.Substring(schema + SchemaMarker.Length, data - schema - SchemaMarker.Length);
-            string dataSql = dump.Substring(data + DataMarker.Length);
-            string passwordHash = PasswordHasher.Hash(adminPassword);
+            int dataStart = data + DataMarker.Length;
+            string dataSql = dump.Substring(dataStart, legacy - dataStart);
             var builder = new MySqlConnectionStringBuilder(ConnectionSettings.BuildConnectionString(settings))
             {
                 Database = string.Empty
@@ -68,14 +72,35 @@ namespace CourseProject_Sokolov.Services
                     command.CommandText = dataSql;
                     command.ExecuteNonQuery();
 
-                    command.CommandText = "UPDATE users SET password_hash = @hash WHERE login = @login;";
-                    command.Parameters.AddWithValue("@hash", passwordHash);
-                    command.Parameters.AddWithValue("@login", AdminLogin);
-                    if (command.ExecuteNonQuery() != 1)
-                        throw new InvalidOperationException("Не найдена стандартная учётная запись администратора.");
+                    if (useCustomPassword)
+                    {
+                        command.CommandText = "UPDATE users SET password_hash = @hash WHERE login = @login;";
+                        command.Parameters.AddWithValue("@hash", PasswordHasher.Hash(adminPassword));
+                        command.Parameters.AddWithValue("@login", AdminLogin);
+                        if (command.ExecuteNonQuery() != 1)
+                            throw new InvalidOperationException("Не найдена стандартная учётная запись администратора.");
+                    }
 
                     transaction.Commit();
                 }
+            }
+        }
+
+        internal static bool RefreshLegacyDemoUsers()
+        {
+            string dump = ReadDump();
+            int start = dump.IndexOf(LegacyDemoUsersMarker, StringComparison.Ordinal);
+            if (start < 0)
+                throw new InvalidOperationException("В сборке отсутствует обновление учебных учётных записей.");
+            try
+            {
+                return Db.Execute(dump.Substring(start + LegacyDemoUsersMarker.Length)) > 0;
+            }
+            catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.TableAccessDenied
+                                         || ex.ErrorCode == MySqlErrorCode.ColumnAccessDenied
+                                         || ex.ErrorCode == MySqlErrorCode.OptionPreventsStatement)
+            {
+                return false;
             }
         }
 

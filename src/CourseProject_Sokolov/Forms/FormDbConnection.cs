@@ -208,7 +208,8 @@ namespace CourseProject_Sokolov.Forms
                 await Task.Run(() => StandardDataImport.Import(data, password));
                 imported = true;
                 ShowOk("Данные импортированы. Нажмите «Сохранить», чтобы подключить эту базу.\r\n" +
-                       "Для входа используйте " + StandardDataImport.AdminLogin + " и заданный пароль.");
+                       "Для входа используйте " + StandardDataImport.AdminLogin +
+                       (string.IsNullOrEmpty(password) ? " и пароль из Пароли.md." : " и заданный пароль."));
             }
             catch (Exception ex)
             {
