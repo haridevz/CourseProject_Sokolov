@@ -282,12 +282,9 @@ namespace CourseProject_Sokolov.Forms
         {
             using (var form = new FormClients(true))
             {
-                Hide();
-                DialogResult result = form.ShowDialog(this);
-                Show();
-                Activate();
+                DialogResult result = Navigation.ShowModal(this, form);
 
-                if (result != DialogResult.OK || string.IsNullOrEmpty(form.PickedPhone))
+                if (!Session.IsSignedIn || result != DialogResult.OK || string.IsNullOrEmpty(form.PickedPhone))
                     return;
 
                 _clientPhone = form.PickedPhone;

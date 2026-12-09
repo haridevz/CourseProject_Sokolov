@@ -1,5 +1,9 @@
 using System;
 using System.Drawing;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using CourseProject_Sokolov.Services;
 using System.Windows.Forms;
 
 namespace CourseProject_Sokolov.UI
@@ -26,22 +30,67 @@ namespace CourseProject_Sokolov.UI
                 work.Y + (work.Height - form.Height) / 2);
         }
 
-        public static void ShowModal(Form owner, Form child)
+        public static DialogResult ShowModal(Form owner, Form child)
         {
-            if (child == null) return;
+            if (child == null) return DialogResult.Cancel;
 
             owner.Hide();
             try
             {
-                child.ShowDialog(owner);
+                return child.ShowDialog(owner);
             }
             finally
             {
                 child.Dispose();
-                owner.Show();
-                owner.Activate();
+                if (Session.IsSignedIn && !owner.IsDisposed)
+                {
+                    owner.Show();
+                    owner.Activate();
+                }
             }
         }
+
+        public static void EndSession(Form menu)
+        {
+            Session.SignOut();
+            DismissActiveNativeDialog();
+            foreach (Form form in Application.OpenForms.Cast<Form>().Reverse().ToArray())
+            {
+                if (form == menu) continue;
+                for (Form owner = form.Owner; owner != null; owner = owner.Owner)
+                {
+                    if (owner != menu) continue;
+                    form.DialogResult = DialogResult.Cancel;
+                    form.Hide();
+                    break;
+                }
+            }
+            menu.DialogResult = DialogResult.Cancel;
+            menu.Hide();
+        }
+
+        private static void DismissActiveNativeDialog()
+        {
+            IntPtr active = GetActiveWindow();
+            var className = new StringBuilder(32);
+            if (active == IntPtr.Zero || GetClassName(active, className, className.Capacity) == 0
+                || className.ToString() != "#32770")
+                return;
+            if (!EndDialog(active, new IntPtr((int)DialogResult.Cancel)))
+                PostMessage(active, 0x0010, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetActiveWindow();
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr window, StringBuilder className, int size);
+
+        [DllImport("user32.dll")]
+        private static extern bool EndDialog(IntPtr window, IntPtr result);
+
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 
         public static bool ConfirmSignOut()
         {
@@ -85,7 +134,7 @@ namespace CourseProject_Sokolov.UI
 
         public static bool BlockWindowClose(FormClosingEventArgs e, bool allowed)
         {
-            if (allowed || e.CloseReason != CloseReason.UserClosing)
+            if (allowed || !Session.IsSignedIn || e.CloseReason != CloseReason.UserClosing)
                 return false;
 
             e.Cancel = true;

@@ -178,14 +178,31 @@ namespace CourseProject_Sokolov.Forms
                 return;
             }
 
-            Hide();
-            menu.ShowDialog(this);
-            menu.Dispose();
-
-            Session.SignOut();
-            ResetForm();
-            RefreshConnectionStatus();
-            Show();
+            bool expired = false;
+            using (menu)
+            using (var idle = new IdleWatcher())
+            {
+                idle.TimedOut += (sender, e) =>
+                {
+                    expired = true;
+                    Navigation.EndSession(menu);
+                };
+                Hide();
+                try
+                {
+                    idle.Start();
+                    menu.ShowDialog(this);
+                }
+                finally
+                {
+                    Session.SignOut();
+                    ResetForm();
+                    RefreshConnectionStatus();
+                    if (expired)
+                        labelStatus.Text = "Сеанс завершён из-за бездействия. Войдите в систему заново.";
+                    Show();
+                }
+            }
         }
 
         private void ResetForm()
