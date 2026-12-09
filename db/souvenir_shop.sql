@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS products (
     name         VARCHAR(120)  NOT NULL,
     category_id  INT UNSIGNED  NOT NULL,
     description  TEXT          NULL,
+    manufacturer VARCHAR(120)  NULL,
     photo        MEDIUMBLOB    NULL,
     quantity     INT UNSIGNED  NOT NULL DEFAULT 0,
     price        DECIMAL(10,2) NOT NULL,

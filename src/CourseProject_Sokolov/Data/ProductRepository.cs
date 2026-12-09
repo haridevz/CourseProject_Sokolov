@@ -6,6 +6,24 @@ namespace CourseProject_Sokolov.Data
 {
     internal static class ProductRepository
     {
+        public static int CountCatalogProducts()
+        {
+            return (int)Db.ScalarLong("SELECT COUNT(*) FROM products;");
+        }
+
+        public static DataTable GetCatalogPage(int offset, int pageSize)
+        {
+            bool hasManufacturer = Db.ScalarLong(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() " +
+                "AND TABLE_NAME = 'products' AND COLUMN_NAME = 'manufacturer';") > 0;
+            string manufacturer = hasManufacturer ? "p.manufacturer" : "NULL";
+            return Db.Query(
+                "SELECT p.article, p.name, c.name AS category, p.description, p.photo, p.quantity, p.price, " +
+                manufacturer + " AS manufacturer FROM products p JOIN categories c ON c.category_id = p.category_id " +
+                "ORDER BY p.article LIMIT @pageSize OFFSET @offset;",
+                Db.P("@pageSize", pageSize), Db.P("@offset", offset));
+        }
+
         public static DataTable GetAll()
         {
             return Db.Query(
