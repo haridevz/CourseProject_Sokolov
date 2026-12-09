@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Windows.Forms;
 using CourseProject_Sokolov.Data;
 using CourseProject_Sokolov.Services;
@@ -12,6 +13,8 @@ namespace CourseProject_Sokolov.Forms
         private readonly CaptchaService _captcha = new CaptchaService();
 
         private int _lockSecondsLeft;
+        private readonly Stopwatch _lockClock = new Stopwatch();
+        private int _lockDuration;
         private bool _accountsAvailable;
         private bool _exitConfirmed;
         private readonly Button _buttonDbSettings;
@@ -214,7 +217,8 @@ namespace CourseProject_Sokolov.Forms
 
         private void StartLock(int seconds)
         {
-            _lockSecondsLeft = seconds;
+            _lockSecondsLeft = _lockDuration = seconds;
+            _lockClock.Restart();
             SetFormEnabled(false);
             UpdateLockLabel();
             timerLock.Start();
@@ -222,7 +226,7 @@ namespace CourseProject_Sokolov.Forms
 
         private void timerLock_Tick(object sender, EventArgs e)
         {
-            _lockSecondsLeft--;
+            _lockSecondsLeft = Math.Max(0, _lockDuration - (int)_lockClock.Elapsed.TotalSeconds);
             if (_lockSecondsLeft > 0)
             {
                 UpdateLockLabel();
@@ -230,6 +234,7 @@ namespace CourseProject_Sokolov.Forms
             }
 
             timerLock.Stop();
+            _lockClock.Stop();
             labelLock.Text = string.Empty;
             SetFormEnabled(true);
             labelStatus.Text = "Блокировка снята, попробуйте войти ещё раз.";
