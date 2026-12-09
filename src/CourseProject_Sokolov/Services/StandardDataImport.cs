@@ -10,9 +10,11 @@ namespace CourseProject_Sokolov.Services
         internal const string AdminLogin = "demo_admin_1";
         private const string SchemaMarker = "-- APPLICATION SCHEMA";
         private const string DataMarker = "-- STANDARD DATA";
+        private const string WriteOffSchemaMarker = "-- WRITE-OFF SCHEMA";
         private static readonly string[] Tables =
         {
-            "roles", "statuses", "categories", "users", "products", "clients", "orders", "order_items"
+            "roles", "statuses", "categories", "users", "products", "clients", "orders", "order_items",
+            "stock_write_offs", "stock_write_off_items"
         };
         private static readonly string[] SystemDatabases = { "mysql", "sys", "information_schema", "performance_schema" };
 
@@ -27,14 +29,7 @@ namespace CourseProject_Sokolov.Services
                                       || adminPassword.Length > AuthService.MaxPasswordLength)
                 throw new ArgumentException("Введите допустимый пароль администратора приложения.", nameof(adminPassword));
 
-            string dump;
-            using (Stream stream = typeof(StandardDataImport).Assembly.GetManifestResourceStream("SouvenirShop.StandardData.sql"))
-            {
-                if (stream == null)
-                    throw new InvalidOperationException("Стандартные данные отсутствуют в сборке приложения.");
-                using (var reader = new StreamReader(stream))
-                    dump = reader.ReadToEnd();
-            }
+            string dump = ReadDump();
             int schema = dump.IndexOf(SchemaMarker, StringComparison.Ordinal);
             int data = dump.IndexOf(DataMarker, StringComparison.Ordinal);
             if (schema < 0 || data <= schema || data + DataMarker.Length == dump.Length)
@@ -81,6 +76,28 @@ namespace CourseProject_Sokolov.Services
 
                     transaction.Commit();
                 }
+            }
+        }
+
+        internal static string ReadWriteOffSchema()
+        {
+            string dump = ReadDump();
+            int start = dump.IndexOf(WriteOffSchemaMarker, StringComparison.Ordinal);
+            int end = dump.IndexOf(DataMarker, StringComparison.Ordinal);
+            if (start < 0 || end <= start)
+                throw new InvalidOperationException("В сборке отсутствует схема журнала списаний.");
+            start += WriteOffSchemaMarker.Length;
+            return dump.Substring(start, end - start);
+        }
+
+        private static string ReadDump()
+        {
+            using (Stream stream = typeof(StandardDataImport).Assembly.GetManifestResourceStream("SouvenirShop.StandardData.sql"))
+            {
+                if (stream == null)
+                    throw new InvalidOperationException("Стандартные данные отсутствуют в сборке приложения.");
+                using (var reader = new StreamReader(stream))
+                    return reader.ReadToEnd();
             }
         }
 

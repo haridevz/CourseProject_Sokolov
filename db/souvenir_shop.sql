@@ -105,6 +105,31 @@ CREATE TABLE IF NOT EXISTS order_items (
     CONSTRAINT ck_items_price CHECK (unit_price >= 0)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- WRITE-OFF SCHEMA
+CREATE TABLE IF NOT EXISTS stock_write_offs (
+    write_off_id   BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    created_at     DATETIME        NOT NULL,
+    operator_id    INT UNSIGNED    NOT NULL,
+    operator_name  VARCHAR(120)    NOT NULL,
+    operator_login VARCHAR(32)     NOT NULL,
+    total          DECIMAL(25,2)   NOT NULL,
+    PRIMARY KEY (write_off_id)
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS stock_write_off_items (
+    write_off_id BIGINT UNSIGNED NOT NULL,
+    article      VARCHAR(16)     NOT NULL,
+    product_name VARCHAR(120)    NOT NULL,
+    quantity     INT UNSIGNED    NOT NULL,
+    reason       VARCHAR(200)    NOT NULL,
+    unit_price   DECIMAL(10,2)   NOT NULL,
+    PRIMARY KEY (write_off_id, article),
+    CONSTRAINT fk_write_off_items_header FOREIGN KEY (write_off_id)
+        REFERENCES stock_write_offs (write_off_id) ON DELETE CASCADE,
+    CONSTRAINT ck_write_off_quantity CHECK (quantity > 0),
+    CONSTRAINT ck_write_off_price CHECK (unit_price >= 0)
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- STANDARD DATA
 INSERT INTO roles (role_id, name) VALUES
     (1, 'Продавец'),
