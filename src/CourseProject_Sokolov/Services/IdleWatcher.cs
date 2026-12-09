@@ -1,5 +1,6 @@
 using System;
 using System.Configuration;
+using System.Diagnostics;
 using System.Windows.Forms;
 
 namespace CourseProject_Sokolov.Services
@@ -15,16 +16,14 @@ namespace CourseProject_Sokolov.Services
         private const int WM_SYSKEYDOWN = 0x0104;
 
         private readonly Timer _timer;
-        private DateTime _lastActivity;
+        private readonly Stopwatch _inactivity = new Stopwatch();
         private bool _fired;
 
         public event EventHandler TimedOut;
 
         public IdleWatcher(int timeoutSeconds = 0)
         {
-            TimeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : DefaultTimeout();
-            _lastActivity = DateTime.Now;
-
+            TimeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : ReadConfiguredTimeout();
             _timer = new Timer { Interval = 1000 };
             _timer.Tick += OnTick;
         }
@@ -34,7 +33,7 @@ namespace CourseProject_Sokolov.Services
         public void Start()
         {
             _fired = false;
-            _lastActivity = DateTime.Now;
+            _inactivity.Restart();
             Application.AddMessageFilter(this);
             _timer.Start();
         }
@@ -42,12 +41,13 @@ namespace CourseProject_Sokolov.Services
         public void Stop()
         {
             _timer.Stop();
+            _inactivity.Stop();
             Application.RemoveMessageFilter(this);
         }
 
         public void Reset()
         {
-            _lastActivity = DateTime.Now;
+            _inactivity.Restart();
             _fired = false;
         }
 
@@ -62,7 +62,7 @@ namespace CourseProject_Sokolov.Services
                 case WM_MOUSEWHEEL:
                 case WM_KEYDOWN:
                 case WM_SYSKEYDOWN:
-                    _lastActivity = DateTime.Now;
+                    _inactivity.Restart();
                     break;
             }
             return false;
@@ -71,7 +71,7 @@ namespace CourseProject_Sokolov.Services
         private void OnTick(object sender, EventArgs e)
         {
             if (_fired) return;
-            if ((DateTime.Now - _lastActivity).TotalSeconds < TimeoutSeconds) return;
+            if (_inactivity.Elapsed.TotalSeconds < TimeoutSeconds) return;
 
             _fired = true;
             _timer.Stop();
@@ -80,7 +80,7 @@ namespace CourseProject_Sokolov.Services
             if (handler != null) handler(this, EventArgs.Empty);
         }
 
-        private static int DefaultTimeout()
+        public static int ReadConfiguredTimeout()
         {
             int seconds;
             if (int.TryParse(ConfigurationManager.AppSettings["IdleTimeoutSeconds"], out seconds)
