@@ -9,6 +9,14 @@ namespace CourseProject_Sokolov.Services
         public const decimal ReturningClientPercent = 5m;
         public const decimal SaturdayPercent = 10m;
 
+        public static int StockPercent(int quantity)
+        {
+            if (quantity > 1000) return 20;
+            if (quantity > 500) return 15;
+            if (quantity > 200) return 10;
+            return 0;
+        }
+
         public static DiscountInfo Calculate(string clientPhone, DateTime orderDate)
         {
             bool returning = !string.IsNullOrEmpty(clientPhone) && HasPreviousOrder(clientPhone);
