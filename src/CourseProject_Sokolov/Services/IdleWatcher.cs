@@ -86,7 +86,7 @@ namespace CourseProject_Sokolov.Services
             if (int.TryParse(ConfigurationManager.AppSettings["IdleTimeoutSeconds"], out seconds)
                 && seconds > 0)
                 return seconds;
-            return 60;
+            return 30;
         }
 
         public void Dispose()
