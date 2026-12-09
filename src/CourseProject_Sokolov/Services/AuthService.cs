@@ -91,11 +91,14 @@ namespace CourseProject_Sokolov.Services
         {
             const string query = "SELECT full_name, login FROM users ORDER BY full_name, login;";
             DataTable accounts = Db.Query(query);
-            if (IsLocalServer() && accounts.Select(
+            if (IsLocalServer())
+            {
+                bool refreshUsers = accounts.Select(
                     "login LIKE 'demo_%' AND (full_name LIKE 'Администратор %' OR " +
-                    "full_name LIKE 'Товаровед %' OR full_name LIKE 'Продавец %')").Length > 0
-                && StandardDataImport.RefreshLegacyDemoUsers())
-                accounts = Db.Query(query);
+                    "full_name LIKE 'Товаровед %' OR full_name LIKE 'Продавец %')").Length > 0;
+                if (StandardDataImport.RefreshLegacyDemoData(refreshUsers))
+                    accounts = Db.Query(query);
+            }
 
             UserAccount trainingAdmin = GetTrainingAdmin();
             if (trainingAdmin != null)

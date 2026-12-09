@@ -13,6 +13,7 @@ namespace CourseProject_Sokolov.Services
         private const string DataMarker = "-- STANDARD DATA";
         private const string WriteOffSchemaMarker = "-- WRITE-OFF SCHEMA";
         private const string LegacyDemoUsersMarker = "-- LEGACY DEMO USERS";
+        private const string LegacyDemoClientsMarker = "-- LEGACY DEMO CLIENTS";
         private static readonly string[] Tables =
         {
             "roles", "statuses", "categories", "users", "products", "clients", "orders", "order_items",
@@ -86,19 +87,30 @@ namespace CourseProject_Sokolov.Services
             }
         }
 
-        internal static bool RefreshLegacyDemoUsers()
+        internal static bool RefreshLegacyDemoData(bool refreshUsers)
         {
             string dump = ReadDump();
-            int start = dump.IndexOf(LegacyDemoUsersMarker, StringComparison.Ordinal);
-            if (start < 0)
-                throw new InvalidOperationException("В сборке отсутствует обновление учебных учётных записей.");
+            int users = dump.IndexOf(LegacyDemoUsersMarker, StringComparison.Ordinal);
+            int clients = dump.IndexOf(LegacyDemoClientsMarker, StringComparison.Ordinal);
+            if (users < 0 || clients <= users)
+                throw new InvalidOperationException("В сборке отсутствует обновление учебных данных.");
+
+            int userSql = users + LegacyDemoUsersMarker.Length;
+            bool usersChanged = refreshUsers && TryRefresh(dump.Substring(userSql, clients - userSql));
+            TryRefresh(dump.Substring(clients + LegacyDemoClientsMarker.Length));
+            return usersChanged;
+        }
+
+        private static bool TryRefresh(string sql)
+        {
             try
             {
-                return Db.Execute(dump.Substring(start + LegacyDemoUsersMarker.Length)) > 0;
+                return Db.Execute(sql) > 0;
             }
             catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.TableAccessDenied
                                          || ex.ErrorCode == MySqlErrorCode.ColumnAccessDenied
-                                         || ex.ErrorCode == MySqlErrorCode.OptionPreventsStatement)
+                                         || ex.ErrorCode == MySqlErrorCode.OptionPreventsStatement
+                                         || ex.ErrorCode == MySqlErrorCode.NoSuchTable)
             {
                 return false;
             }
