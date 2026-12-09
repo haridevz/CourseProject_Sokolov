@@ -9,7 +9,7 @@ namespace CourseProject_Sokolov.Services
     internal sealed class CaptchaService : IDisposable
     {
         private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        private const int Length = 5;
+        private const int Length = 4;
 
         private readonly Random _random = new Random();
         private Bitmap _image;
@@ -23,7 +23,12 @@ namespace CourseProject_Sokolov.Services
 
         public Bitmap Generate(int width = 210, int height = 70)
         {
-            Code = NextCode();
+            string next;
+            do
+            {
+                next = NextCode();
+            } while (next == Code);
+            Code = next;
 
             var bitmap = new Bitmap(width, height);
             using (var g = Graphics.FromImage(bitmap))
